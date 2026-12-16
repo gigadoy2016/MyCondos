@@ -1,0 +1,19 @@
+{
+  "name": "mycondos-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace @mycondos/api run dev",
+    "dev:web": "npm --workspace @mycondos/web run dev",
+    "dev:mobile": "npm --workspace @mycondos/mobile run start",
+    "build:shared": "npm --workspace @mycondos/shared run build",
+    "build:api": "npm --workspace @mycondos/api run build",
+    "build:web": "npm --workspace @mycondos/web run build",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down"
+  }
+}

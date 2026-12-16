@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "MyCondos",
+    "slug": "mycondos",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.xanio.mycondos"
+    },
+    "android": {
+      "package": "com.xanio.mycondos"
+    }
+  }
+}

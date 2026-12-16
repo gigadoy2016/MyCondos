@@ -1,0 +1,17 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mycondos-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mycondos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mycondos_dev_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-mycondos_db}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - mycondos_pgdata:/var/lib/postgresql/data
+      - ./apps/api/db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+
+volumes:
+  mycondos_pgdata:
