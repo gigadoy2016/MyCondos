@@ -21,7 +21,7 @@
 เปิด **Cloud Shell** (ไอคอน `>_` มุมขวาบนของ Google Cloud Console) แล้ววางคำสั่งนี้ (เปลี่ยน `mycondos-2026` เป็น Project ID จริงของคุณ):
 
 ```bash
-export PROJECT_ID="mycondos-2026"
+export PROJECT_ID="mycondos-2027"
 export REGION="asia-southeast1"
 
 gcloud config set project $PROJECT_ID
@@ -70,7 +70,6 @@ cd MyCondos
 # Build และ Deploy ขึ้น Cloud Run (Always Free: scale-to-zero เมื่อไม่มีคนใช้)
 gcloud run deploy mycondos-api \
   --source . \
-  --dockerfile apps/api/Dockerfile \
   --region $REGION \
   --allow-unauthenticated \
   --min-instances 0 \
