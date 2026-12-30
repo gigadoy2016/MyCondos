@@ -109,3 +109,16 @@ gcloud scheduler jobs create http mycondos-daily-expiry-check \
    npm run build:web
    npx firebase-tools deploy --only hosting
    ```
+
+---
+
+## ทางลัด: สคริปต์ Deploy อัตโนมัติ (แนะนำ)
+- **Backend + Cloud Scheduler (รันใน Google Cloud Shell หลัง push โค้ดขึ้น GitHub และสร้าง Secret `MYCONDOS_DATABASE_URL` แล้ว):**
+  ```bash
+  bash scripts/deploy-gcp.sh
+  ```
+- **Web App ขึ้น Firebase Hosting (รันบน Windows PowerShell):**
+  ```powershell
+  cd D:\06_Project\04_MyCondo
+  .\scripts\deploy-web.ps1
+  ```

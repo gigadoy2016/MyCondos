@@ -12,6 +12,11 @@ services:
     volumes:
       - mycondos_pgdata:/var/lib/postgresql/data
       - ./apps/api/db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mycondos} -d ${POSTGRES_DB:-mycondos_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
 volumes:
   mycondos_pgdata:
