@@ -33,6 +33,16 @@ for SECRET in MYCONDOS_DATABASE_URL MYCONDOS_JWT_SECRET MYCONDOS_CRON_SECRET; do
   fi
 done
 
+PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
+SA_EMAIL="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
+echo "==> Granting Secret Manager Accessor to $SA_EMAIL..."
+for SECRET in MYCONDOS_DATABASE_URL MYCONDOS_JWT_SECRET MYCONDOS_CRON_SECRET; do
+  gcloud secrets add-iam-policy-binding "$SECRET" \
+    --member="serviceAccount:${SA_EMAIL}" \
+    --role="roles/secretmanager.secretAccessor" \
+    --quiet >/dev/null
+done
+
 echo "==> Deploying $SERVICE_NAME to Cloud Run..."
 gcloud run deploy "$SERVICE_NAME" \
   --source . \
