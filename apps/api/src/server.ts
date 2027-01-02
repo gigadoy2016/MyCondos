@@ -2,18 +2,21 @@ import "dotenv/config";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
-import { checkDbHealth, closePool, getPool, withTenant } from "./db.js";
+import { checkDbHealth, closePool, ensureSchemaMigrations, getPool, withTenant } from "./db.js";
 import { requireAuth } from "./auth.js";
 import { authRoutes } from "./routes/auth.js";
 import { propertyRoutes } from "./routes/properties.js";
 import { listingRoutes } from "./routes/listings.js";
 import { leadRoutes } from "./routes/leads.js";
+import { mediaRoutes } from "./routes/media.js";
 import { sendLinePushMessage } from "./services/notifier.js";
+import { getStorageMode } from "./services/storage.js";
 
-const app = Fastify({ logger: true });
+const app = Fastify({ logger: true, bodyLimit: 8 * 1024 * 1024 });
 
-await app.register(helmet);
+await app.register(helmet, { crossOriginResourcePolicy: { policy: "cross-origin" } });
 await app.register(cors, { origin: true });
+await ensureSchemaMigrations();
 
 // Allow empty/form/octet-stream POST bodies (e.g. Google Cloud Scheduler HTTP triggers)
 app.addContentTypeParser(
@@ -31,6 +34,7 @@ app.get("/health", async () => {
     status: db.connected ? "ok" : "degraded",
     service: "mycondos-api",
     db,
+    storage: getStorageMode(),
     timestamp: new Date().toISOString(),
   };
 });
@@ -288,6 +292,7 @@ await app.register(authRoutes);
 await app.register(propertyRoutes);
 await app.register(listingRoutes);
 await app.register(leadRoutes);
+await app.register(mediaRoutes);
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, async () => {

@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import {
+  ChangePasswordSchema,
   LoginSchema,
   RegisterSchema,
   UpdateProfileSchema,
@@ -8,6 +9,7 @@ import {
 import { getPool, withTenant } from "../db.js";
 import { hashPassword, requireAuth, signJwt, verifyPassword } from "../auth.js";
 import { sendLinePushMessage } from "../services/notifier.js";
+import { getStorageMode } from "../services/storage.js";
 
 export async function authRoutes(app: FastifyInstance): Promise<void> {
   // Register new workspace (tenant) + owner account
@@ -199,7 +201,33 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         maxProperties: row.max_properties,
       },
       lineConfigured: Boolean(process.env.LINE_CHANNEL_ACCESS_TOKEN?.trim()),
+      storage: getStorageMode(),
     };
+  });
+
+  // Change password
+  app.post("/api/v1/auth/change-password", { preHandler: requireAuth }, async (request, reply) => {
+    const pool = getPool();
+    if (!pool) return reply.code(503).send({ error: "Database not configured" });
+
+    const parsed = ChangePasswordSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: "รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร" });
+    }
+
+    const { userId } = request.auth!;
+    const { rows } = await pool.query<{ password_hash: string }>(
+      "SELECT password_hash FROM users WHERE id = $1",
+      [userId]
+    );
+    const current = rows[0];
+    if (!current || !(await verifyPassword(parsed.data.currentPassword, current.password_hash))) {
+      return reply.code(401).send({ error: "รหัสผ่านปัจจุบันไม่ถูกต้อง" });
+    }
+
+    const nextHash = await hashPassword(parsed.data.newPassword);
+    await pool.query("UPDATE users SET password_hash = $1 WHERE id = $2", [nextHash, userId]);
+    return { changed: true };
   });
 
   // Update profile (displayName, lineUserId)

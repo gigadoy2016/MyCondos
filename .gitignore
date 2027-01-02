@@ -2,6 +2,8 @@
 node_modules/
 dist/
 build/
+.firebase/
+apps/api/uploads/
 
 # Environment & Secrets
 .env

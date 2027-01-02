@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS properties (
   sale_price NUMERIC(14,2),
   rent_price NUMERIC(12,2),
   transfer_fee_terms VARCHAR(200),
+  drive_folder_url TEXT,
   status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('DRAFT', 'ACTIVE', 'SOLD', 'RENTED', 'ARCHIVED')),
   amenities_json JSONB NOT NULL DEFAULT '{}'::jsonb,
   captions_json JSONB NOT NULL DEFAULT '{}'::jsonb,

@@ -131,3 +131,25 @@ export async function closePool(): Promise<void> {
     await toClose.end();
   }
 }
+
+/**
+ * Applies idempotent additive schema updates on boot so both Local Docker
+ * and Supabase Cloud DB stay in sync without manual ALTER TABLE steps.
+ */
+export async function ensureSchemaMigrations(): Promise<void> {
+  const pool = getPool();
+  if (!pool) return;
+  try {
+    await pool.query(
+      "ALTER TABLE properties ADD COLUMN IF NOT EXISTS drive_folder_url TEXT"
+    );
+    await pool.query(
+      "CREATE INDEX IF NOT EXISTS idx_property_media_prop ON property_media(property_id, sort_order, created_at)"
+    );
+  } catch (err) {
+    console.warn(
+      "[db] Schema migration check skipped:",
+      err instanceof Error ? err.message : err
+    );
+  }
+}

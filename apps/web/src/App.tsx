@@ -3,6 +3,7 @@ import {
   api,
   getApiBaseUrl,
   getStoredToken,
+  resolveFullMediaUrl,
   setStoredToken,
   type ChannelItem,
   type DashboardSummary,
@@ -15,6 +16,7 @@ import {
 } from "./api";
 import { AuthView } from "./components/AuthView";
 import { PropertyModal } from "./components/PropertyModal";
+import { MediaGalleryModal } from "./components/MediaGalleryModal";
 
 type TabKey = "dashboard" | "properties" | "matrix" | "leads" | "settings";
 
@@ -71,6 +73,7 @@ export function App() {
 
   // Modals & forms
   const [editingProperty, setEditingProperty] = useState<PropertyItem | null | undefined>(undefined);
+  const [galleryPropertyId, setGalleryPropertyId] = useState<string | null>(null);
   const [listingDraft, setListingDraft] = useState<{
     propertyId: string;
     channelCode: string;
@@ -87,6 +90,8 @@ export function App() {
   });
   const [lineUserIdInput, setLineUserIdInput] = useState("");
   const [savingLine, setSavingLine] = useState(false);
+  const [pwForm, setPwForm] = useState({ currentPassword: "", newPassword: "" });
+  const [savingPw, setSavingPw] = useState(false);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -313,6 +318,25 @@ export function App() {
       showToast(err instanceof Error ? err.message : "ทดสอบ LINE ไม่สำเร็จ");
     }
   }
+
+  async function handleChangePassword(e: FormEvent) {
+    e.preventDefault();
+    setSavingPw(true);
+    try {
+      await api.changePassword(pwForm);
+      setPwForm({ currentPassword: "", newPassword: "" });
+      showToast("เปลี่ยนรหัสผ่านเรียบร้อยแล้ว!");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "เปลี่ยนรหัสผ่านไม่สำเร็จ");
+    } finally {
+      setSavingPw(false);
+    }
+  }
+
+  const galleryProperty = useMemo(
+    () => properties.find((p) => p.id === galleryPropertyId) ?? null,
+    [properties, galleryPropertyId]
+  );
 
   if (booting) {
     return (
@@ -572,11 +596,42 @@ export function App() {
                     {properties.map((p) => (
                       <tr key={p.id}>
                         <td>
-                          <strong>{p.projectName}</strong>
-                          <div style={{ fontSize: 12, color: "#64748b" }}>
-                            {[p.building && `ตึก ${p.building}`, p.floor && `ชั้น ${p.floor}`, p.unitNo && `ห้อง ${p.unitNo}`]
-                              .filter(Boolean)
-                              .join(" · ") || "-"}
+                          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                            {p.coverUrl ? (
+                              <img
+                                src={resolveFullMediaUrl(p.coverUrl)}
+                                alt={p.projectName}
+                                className="thumb-56"
+                                style={{ cursor: "pointer" }}
+                                onClick={() => setGalleryPropertyId(p.id)}
+                              />
+                            ) : (
+                              <div
+                                className="thumb-placeholder"
+                                onClick={() => setGalleryPropertyId(p.id)}
+                                title="คลิกเพื่อเพิ่มรูปห้อง"
+                              >
+                                📷
+                              </div>
+                            )}
+                            <div>
+                              <strong>{p.projectName}</strong>
+                              <div style={{ fontSize: 12, color: "#64748b" }}>
+                                {[p.building && `ตึก ${p.building}`, p.floor && `ชั้น ${p.floor}`, p.unitNo && `ห้อง ${p.unitNo}`]
+                                  .filter(Boolean)
+                                  .join(" · ") || "-"}
+                              </div>
+                              {p.driveFolderUrl && (
+                                <a
+                                  href={p.driveFolderUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  style={{ fontSize: 11.5 }}
+                                >
+                                  📁 เปิดโฟลเดอร์ Google Drive ↗
+                                </a>
+                              )}
+                            </div>
                           </div>
                         </td>
                         <td>
@@ -600,6 +655,12 @@ export function App() {
                         </td>
                         <td>
                           <div className="pill-row">
+                            <button
+                              className="btn btn-sm btn-primary"
+                              onClick={() => setGalleryPropertyId(p.id)}
+                            >
+                              📷 คลังรูป ({p.mediaCount})
+                            </button>
                             <button className="btn btn-sm" onClick={() => setEditingProperty(p)}>
                               แก้ไข / แคปชัน
                             </button>
@@ -944,9 +1005,47 @@ export function App() {
                   </span>
                 </div>
                 <div>
+                  Photo Storage:{" "}
+                  <span className={`badge ${health?.storage?.mode === "supabase" ? "badge-green" : "badge-blue"}`}>
+                    {health?.storage?.mode === "supabase"
+                      ? `Supabase Storage (${health.storage.bucket})`
+                      : "Local Disk (Dev)"}
+                  </span>
+                </div>
+                <div>
                   Workspace ID: <code>{tenant.id}</code>
                 </div>
               </div>
+
+              <hr style={{ border: "none", borderTop: "1px solid #e2e8f0", margin: "20px 0" }} />
+
+              <h3 style={{ margin: "0 0 10px" }}>🔑 เปลี่ยนรหัสผ่าน</h3>
+              <form onSubmit={handleChangePassword} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <div className="field">
+                  <label>รหัสผ่านปัจจุบัน</label>
+                  <input
+                    type="password"
+                    required
+                    value={pwForm.currentPassword}
+                    onChange={(e) => setPwForm((f) => ({ ...f, currentPassword: e.target.value }))}
+                  />
+                </div>
+                <div className="field">
+                  <label>รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={pwForm.newPassword}
+                    onChange={(e) => setPwForm((f) => ({ ...f, newPassword: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <button className="btn btn-primary btn-sm" type="submit" disabled={savingPw}>
+                    {savingPw ? "กำลังบันทึก..." : "บันทึกรหัสผ่านใหม่"}
+                  </button>
+                </div>
+              </form>
             </div>
 
             <div className="card">
@@ -984,6 +1083,18 @@ cd D:\\06_Project\\04_MyCondo
             await loadAllData();
             showToast(msg);
           }}
+        />
+      )}
+
+      {/* Media Gallery Modal */}
+      {galleryProperty && (
+        <MediaGalleryModal
+          property={galleryProperty}
+          onClose={() => setGalleryPropertyId(null)}
+          onChanged={() => {
+            void loadAllData();
+          }}
+          onToast={showToast}
         />
       )}
 

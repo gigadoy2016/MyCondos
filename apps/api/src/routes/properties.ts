@@ -7,6 +7,7 @@ import {
 } from "@mycondos/shared";
 import { withTenant } from "../db.js";
 import { requireAuth } from "../auth.js";
+import { resolveMediaUrl } from "../services/storage.js";
 
 const IdParamSchema = z.object({ id: z.string().uuid() });
 
@@ -25,6 +26,7 @@ interface PropertyRow {
   sale_price: string | null;
   rent_price: string | null;
   transfer_fee_terms: string | null;
+  drive_folder_url: string | null;
   status: string;
   amenities_json: Record<string, boolean>;
   captions_json: Record<string, string>;
@@ -34,6 +36,8 @@ interface PropertyRow {
   total_listings_count?: string;
   total_views?: string;
   leads_count?: string;
+  media_count?: string;
+  cover_object_key?: string | null;
 }
 
 function mapProperty(row: PropertyRow) {
@@ -51,6 +55,7 @@ function mapProperty(row: PropertyRow) {
     salePrice: row.sale_price != null ? Number(row.sale_price) : null,
     rentPrice: row.rent_price != null ? Number(row.rent_price) : null,
     transferFeeTerms: row.transfer_fee_terms,
+    driveFolderUrl: row.drive_folder_url ?? null,
     status: row.status,
     amenities: row.amenities_json ?? {},
     captions: row.captions_json ?? {},
@@ -58,6 +63,8 @@ function mapProperty(row: PropertyRow) {
     totalListingsCount: Number(row.total_listings_count ?? 0),
     totalViews: Number(row.total_views ?? 0),
     leadsCount: Number(row.leads_count ?? 0),
+    mediaCount: Number(row.media_count ?? 0),
+    coverUrl: row.cover_object_key ? resolveMediaUrl(row.cover_object_key) : null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -73,7 +80,9 @@ export async function propertyRoutes(app: FastifyInstance): Promise<void> {
                 COALESCE(l.active_cnt, 0)::text AS active_listings_count,
                 COALESCE(l.total_cnt, 0)::text AS total_listings_count,
                 COALESCE(l.views_sum, 0)::text AS total_views,
-                COALESCE(ld.leads_cnt, 0)::text AS leads_count
+                COALESCE(ld.leads_cnt, 0)::text AS leads_count,
+                COALESCE(pm.media_cnt, 0)::text AS media_count,
+                pm_cov.object_key AS cover_object_key
          FROM properties p
          LEFT JOIN (
            SELECT property_id,
@@ -90,6 +99,19 @@ export async function propertyRoutes(app: FastifyInstance): Promise<void> {
            WHERE tenant_id = $1
            GROUP BY property_id
          ) ld ON ld.property_id = p.id
+         LEFT JOIN (
+           SELECT property_id, COUNT(*) AS media_cnt
+           FROM property_media
+           WHERE tenant_id = $1
+           GROUP BY property_id
+         ) pm ON pm.property_id = p.id
+         LEFT JOIN LATERAL (
+           SELECT object_key
+           FROM property_media
+           WHERE property_id = p.id AND tenant_id = $1
+           ORDER BY is_cover DESC, sort_order ASC, created_at ASC
+           LIMIT 1
+         ) pm_cov ON TRUE
          WHERE p.tenant_id = $1
          ORDER BY p.created_at DESC`,
         [tenantId]
@@ -163,8 +185,8 @@ export async function propertyRoutes(app: FastifyInstance): Promise<void> {
         `INSERT INTO properties (
            tenant_id, project_name, building, floor, unit_no, size_sqm,
            bedrooms, bathrooms, direction, deal_type, sale_price, rent_price,
-           transfer_fee_terms, status, amenities_json, captions_json
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+           transfer_fee_terms, drive_folder_url, status, amenities_json, captions_json
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
          RETURNING *`,
         [
           tenantId,
@@ -180,6 +202,7 @@ export async function propertyRoutes(app: FastifyInstance): Promise<void> {
           input.salePrice ?? null,
           input.rentPrice ?? null,
           input.transferFeeTerms ?? null,
+          input.driveFolderUrl || null,
           input.status,
           JSON.stringify(input.amenities),
           JSON.stringify(captions),
@@ -220,6 +243,7 @@ export async function propertyRoutes(app: FastifyInstance): Promise<void> {
       salePrice: "sale_price",
       rentPrice: "rent_price",
       transferFeeTerms: "transfer_fee_terms",
+      driveFolderUrl: "drive_folder_url",
       status: "status",
       amenities: "amenities_json",
       captions: "captions_json",
@@ -232,7 +256,13 @@ export async function propertyRoutes(app: FastifyInstance): Promise<void> {
       if (val === undefined) continue;
       const col = columnMap[key];
       if (!col) continue;
-      values.push(key === "amenities" || key === "captions" ? JSON.stringify(val) : val);
+      values.push(
+        key === "amenities" || key === "captions"
+          ? JSON.stringify(val)
+          : key === "driveFolderUrl" && val === ""
+            ? null
+            : val
+      );
       sets.push(`${col} = $${values.length}`);
     }
 

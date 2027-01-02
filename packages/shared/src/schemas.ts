@@ -51,6 +51,11 @@ export const UpdateProfileSchema = z.object({
   lineUserId: z.string().trim().max(100).nullable().optional(),
 }).strict();
 
+export const ChangePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(128),
+  newPassword: z.string().min(8).max(128),
+}).strict();
+
 export const CreatePropertySchema = z.object({
   projectName: z.string().trim().min(2).max(200),
   building: z.string().trim().max(50).optional(),
@@ -64,13 +69,46 @@ export const CreatePropertySchema = z.object({
   salePrice: z.number().nonnegative().optional(),
   rentPrice: z.number().nonnegative().optional(),
   transferFeeTerms: z.string().trim().max(200).optional(),
+  driveFolderUrl: z.string().trim().url().max(1000).optional().or(z.literal("")),
   status: PropertyStatusSchema.default("ACTIVE"),
   amenities: z.record(z.boolean()).default({}),
   captions: z.record(z.string()).default({}),
 }).strict();
 
 export const UpdatePropertySchema = CreatePropertySchema.partial().extend({
+  driveFolderUrl: z.string().trim().url().max(1000).nullable().optional().or(z.literal("")),
   closeActiveListings: z.boolean().optional(),
+}).strict();
+
+export const RoomZoneSchema = z.enum([
+  "cover",
+  "living",
+  "bedroom",
+  "kitchen",
+  "bathroom",
+  "view",
+  "facilities",
+  "floorplan",
+  "other",
+]);
+
+export const UploadMediaSchema = z.object({
+  filename: z.string().trim().min(1).max(200),
+  contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+  dataBase64: z.string().min(16).max(6_000_000),
+  roomZone: RoomZoneSchema.default("other"),
+  isCover: z.boolean().optional(),
+  hasWatermark: z.boolean().default(false),
+}).strict();
+
+export const UpdateMediaSchema = z.object({
+  roomZone: RoomZoneSchema.optional(),
+  isCover: z.boolean().optional(),
+  hasWatermark: z.boolean().optional(),
+}).strict();
+
+export const ReorderMediaSchema = z.object({
+  orderedIds: z.array(z.string().uuid()).min(1).max(50),
 }).strict();
 
 export const CreateListingSchema = z.object({

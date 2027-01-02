@@ -8,6 +8,7 @@ apps/api/.env
 apps/api/.env.*
 apps/web/dist
 apps/api/dist
+apps/api/uploads
 packages/shared/dist
 apps/mobile
 docs

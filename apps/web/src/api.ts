@@ -14,6 +14,12 @@ export function getApiBaseUrl(): string {
   return API_BASE;
 }
 
+export function resolveFullMediaUrl(url: string | null | undefined): string {
+  if (!url) return "";
+  if (url.startsWith("http://") || url.startsWith("https://")) return url;
+  return `${API_BASE}${url.startsWith("/") ? "" : "/"}${url}`;
+}
+
 export interface UserInfo {
   id: string;
   email: string;
@@ -39,7 +45,24 @@ export interface HealthResponse {
     latencyMs?: number;
     error?: string;
   };
+  storage?: {
+    mode: "supabase" | "local";
+    bucket?: string;
+  };
   timestamp: string;
+}
+
+export interface MediaItem {
+  id: string;
+  propertyId: string;
+  objectKey: string;
+  url: string;
+  mediaType: string;
+  roomZone: string;
+  isCover: boolean;
+  hasWatermark: boolean;
+  sortOrder: number;
+  createdAt: string;
 }
 
 export interface ChannelItem {
@@ -65,6 +88,7 @@ export interface PropertyItem {
   salePrice: number | null;
   rentPrice: number | null;
   transferFeeTerms: string | null;
+  driveFolderUrl: string | null;
   status: "DRAFT" | "ACTIVE" | "SOLD" | "RENTED" | "ARCHIVED";
   amenities: Record<string, boolean>;
   captions: Record<string, string>;
@@ -72,6 +96,8 @@ export interface PropertyItem {
   totalListingsCount: number;
   totalViews: number;
   leadsCount: number;
+  mediaCount: number;
+  coverUrl: string | null;
   createdAt: string;
 }
 
@@ -194,7 +220,18 @@ export const api = {
     }),
 
   me: () =>
-    request<{ user: UserInfo; tenant: TenantInfo; lineConfigured: boolean }>("/api/v1/auth/me"),
+    request<{
+      user: UserInfo;
+      tenant: TenantInfo;
+      lineConfigured: boolean;
+      storage?: { mode: "supabase" | "local"; bucket?: string };
+    }>("/api/v1/auth/me"),
+
+  changePassword: (body: { currentPassword: string; newPassword: string }) =>
+    request<{ changed: boolean }>("/api/v1/auth/change-password", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
 
   updateProfile: (body: { displayName?: string; lineUserId?: string | null }) =>
     request<{ user: UserInfo }>("/api/v1/auth/profile", {
@@ -228,6 +265,44 @@ export const api = {
     }),
   deleteProperty: (id: string) =>
     request<{ deleted: boolean }>(`/api/v1/properties/${id}`, { method: "DELETE" }),
+
+  listMedia: (propertyId: string) =>
+    request<{ media: MediaItem[]; storage: { mode: "supabase" | "local"; bucket?: string } }>(
+      `/api/v1/properties/${propertyId}/media`
+    ),
+  uploadMedia: (
+    propertyId: string,
+    body: {
+      filename: string;
+      contentType: "image/jpeg" | "image/png" | "image/webp";
+      dataBase64: string;
+      roomZone?: string;
+      isCover?: boolean;
+      hasWatermark?: boolean;
+    }
+  ) =>
+    request<{ media: MediaItem }>(`/api/v1/properties/${propertyId}/media`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  updateMedia: (
+    propertyId: string,
+    mediaId: string,
+    body: { roomZone?: string; isCover?: boolean; hasWatermark?: boolean }
+  ) =>
+    request<{ media: MediaItem }>(`/api/v1/properties/${propertyId}/media/${mediaId}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  reorderMedia: (propertyId: string, orderedIds: string[]) =>
+    request<{ media: MediaItem[] }>(`/api/v1/properties/${propertyId}/media/reorder`, {
+      method: "PUT",
+      body: JSON.stringify({ orderedIds }),
+    }),
+  deleteMedia: (propertyId: string, mediaId: string) =>
+    request<{ deleted: boolean }>(`/api/v1/properties/${propertyId}/media/${mediaId}`, {
+      method: "DELETE",
+    }),
 
   listListings: () => request<{ listings: ListingItem[] }>("/api/v1/listings"),
   createListing: (body: Record<string, unknown>) =>

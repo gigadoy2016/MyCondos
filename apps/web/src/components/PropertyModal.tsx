@@ -38,6 +38,7 @@ export function PropertyModal({ property, onClose, onSaved }: PropertyModalProps
   const [salePrice, setSalePrice] = useState(property?.salePrice ? String(property.salePrice) : "");
   const [rentPrice, setRentPrice] = useState(property?.rentPrice ? String(property.rentPrice) : "");
   const [transferFeeTerms, setTransferFeeTerms] = useState(property?.transferFeeTerms ?? "");
+  const [driveFolderUrl, setDriveFolderUrl] = useState(property?.driveFolderUrl ?? "");
   const [status, setStatus] = useState<PropertyItem["status"]>(property?.status ?? "ACTIVE");
   const [amenities, setAmenities] = useState<Record<string, boolean>>(property?.amenities ?? {});
   const [captions, setCaptions] = useState<Record<string, string>>(property?.captions ?? {});
@@ -76,6 +77,7 @@ export function PropertyModal({ property, onClose, onSaved }: PropertyModalProps
         salePrice: salePrice ? Number(salePrice) : undefined,
         rentPrice: rentPrice ? Number(rentPrice) : undefined,
         transferFeeTerms: transferFeeTerms.trim() || undefined,
+        driveFolderUrl: driveFolderUrl.trim() || (property ? null : undefined),
         status,
         amenities,
       };
@@ -196,6 +198,15 @@ export function PropertyModal({ property, onClose, onSaved }: PropertyModalProps
                 value={transferFeeTerms}
                 onChange={(e) => setTransferFeeTerms(e.target.value)}
                 placeholder="ค่าโอน 50/50 · สัญญาเช่าขั้นต่ำ 1 ปี มัดจำ 2 เดือน"
+              />
+            </div>
+            <div className="field" style={{ gridColumn: "1 / -1" }}>
+              <label>ลิงก์โฟลเดอร์ Google Drive (ต้นฉบับ / วิดีโอ / ส่ง Co-Agent)</label>
+              <input
+                type="url"
+                value={driveFolderUrl}
+                onChange={(e) => setDriveFolderUrl(e.target.value)}
+                placeholder="https://drive.google.com/drive/folders/..."
               />
             </div>
           </div>
