@@ -43,6 +43,22 @@ function verifyImageMagicBytes(buf: Buffer, contentType: string): boolean {
   return false;
 }
 
+function buildSupabaseAuthHeaders(serviceKey: string): Record<string, string> {
+  // Modern Supabase secret keys (sb_secret_...) are NOT JWTs:
+  // send ONLY `apikey` so Supabase API Gateway exchanges it for an internal service_role JWT.
+  // Legacy service_role JWTs (3 dot-separated segments starting with eyJ) require Authorization: Bearer.
+  const isLegacyJwt = serviceKey.split(".").length === 3 && !serviceKey.startsWith("sb_");
+  if (isLegacyJwt) {
+    return {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+    };
+  }
+  return {
+    apikey: serviceKey,
+  };
+}
+
 let bucketChecked = false;
 
 async function ensureSupabaseBucket(cfg: { url: string; serviceKey: string; bucket: string }): Promise<void> {
@@ -51,8 +67,7 @@ async function ensureSupabaseBucket(cfg: { url: string; serviceKey: string; buck
     const res = await fetch(`${cfg.url}/storage/v1/bucket`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${cfg.serviceKey}`,
-        apikey: cfg.serviceKey,
+        ...buildSupabaseAuthHeaders(cfg.serviceKey),
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -63,10 +78,16 @@ async function ensureSupabaseBucket(cfg: { url: string; serviceKey: string; buck
         allowed_mime_types: ["image/jpeg", "image/png", "image/webp"],
       }),
     });
-    // 200/201 created, 409 already exists — both are fine
-    if (res.ok || res.status === 409 || res.status === 400) {
+    if (res.ok || res.status === 409) {
       bucketChecked = true;
+      return;
     }
+    const errText = await res.text().catch(() => "");
+    if (errText.toLowerCase().includes("already exists") || errText.includes("Duplicate")) {
+      bucketChecked = true;
+      return;
+    }
+    console.warn(`[storage] Bucket ensure HTTP ${res.status}: ${errText.slice(0, 200)}`);
   } catch (err) {
     console.warn("[storage] Bucket ensure warning:", err instanceof Error ? err.message : err);
   }
@@ -98,8 +119,7 @@ export async function uploadImageObject(params: {
     const uploadRes = await fetch(`${sb.url}/storage/v1/object/${sb.bucket}/${relPath}`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${sb.serviceKey}`,
-        apikey: sb.serviceKey,
+        ...buildSupabaseAuthHeaders(sb.serviceKey),
         "Content-Type": params.contentType,
         "x-upsert": "true",
       },
@@ -163,10 +183,7 @@ export async function deleteImageObject(objectKey: string): Promise<void> {
     const relPath = rest.slice(slashIdx + 1);
     await fetch(`${sb.url}/storage/v1/object/${bucket}/${relPath}`, {
       method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${sb.serviceKey}`,
-        apikey: sb.serviceKey,
-      },
+      headers: buildSupabaseAuthHeaders(sb.serviceKey),
     }).catch(() => undefined);
     return;
   }
